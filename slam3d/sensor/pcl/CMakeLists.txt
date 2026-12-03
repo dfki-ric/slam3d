@@ -1,6 +1,7 @@
 add_library(sensor-pcl SHARED
 	Common.cpp
 	PointCloudSensor.cpp
+	MultiPointCloudSensor.cpp
 	PointCloudReference.cpp
 )
 
