@@ -27,6 +27,7 @@
 #include "Mapper.hpp"
 
 #include <boost/format.hpp>
+#include <cmath>
 #include <boost/thread.hpp>
 
 using namespace slam3d;
@@ -35,6 +36,7 @@ ScanSensor::ScanSensor(const std::string& n, Logger* l)
  : Sensor(n,l), mPatchSolver(NULL)
 {
 	mNeighborRadius = 1.0;
+	mMaxNeighborHeightDifference = 0.0;
 	mMaxNeighorLinks = 1;
 	mMinLoopLength = 10;
 	mLinkPrevious = true;
@@ -196,6 +198,15 @@ void ScanSensor::linkToNeighbors(IdType vertex)
 		mLogger->message(DEBUG, (boost::format("Distance(%2%,%3%) in Graph is: %1%") % dist % index % vertex).str());
 		if(dist <= mPatchBuildingRange * 2 || dist < mMinLoopLength)
 			continue;
+		if(mMaxNeighborHeightDifference > 0)
+		{
+			double dz = std::abs(i->correctedPose.translation().z() - obj.correctedPose.translation().z());
+			if(dz > mMaxNeighborHeightDifference)
+			{
+				mLogger->message(DEBUG, (boost::format("Not linking %1% and %2%: height difference %3% m") % index % vertex % dz).str());
+				continue;
+			}
+		}
 		count++;
 		link(index, vertex);
 	}
@@ -289,6 +300,12 @@ void ScanSensor::setNeighborRadius(float r, unsigned l)
 	mLogger->message(INFO, (boost::format("max_neighbor_links:     %1%") % l).str());
 	mNeighborRadius = r;
 	mMaxNeighorLinks = l;
+}
+
+void ScanSensor::setMaxNeighborHeightDifference(float h)
+{
+	mLogger->message(INFO, (boost::format("max_neighbor_height_difference: %1%") % h).str());
+	mMaxNeighborHeightDifference = h;
 }
 
 void ScanSensor::setMinLoopLength(unsigned l)

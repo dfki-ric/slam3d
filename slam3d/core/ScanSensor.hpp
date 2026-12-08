@@ -66,6 +66,16 @@ namespace slam3d
 		void setNeighborRadius(float r, unsigned l);
 
 		/**
+		 * @brief Sets the largest height difference to a neighbor that is linked.
+		 * @details A neighbor whose height differs from the new node's by more is
+		 * not matched against: on several levels (a parking deck, a building) the
+		 * level below or above is within the neighbor radius, and a match across
+		 * levels moves the robot by a storey.
+		 * @param h height difference in metres, 0 or less: no limit (the default)
+		 */
+		void setMaxNeighborHeightDifference(float h);
+
+		/**
 		 * @brief Sets the minimum length of a loop.
 		 * @param l
 		 */
@@ -164,6 +174,7 @@ namespace slam3d
 		unsigned mPatchBuildingRange;
 		unsigned mMaxNeighorLinks;
 		float mNeighborRadius;
+		float mMaxNeighborHeightDifference;
 		unsigned mMinLoopLength;
 		bool mLinkPrevious;
 
