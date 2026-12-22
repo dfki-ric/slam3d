@@ -73,25 +73,17 @@ void Graph::reloadToSolver()
 	mSolver->clear();
 
 	// add all vertices 
-	VertexObjectList vertices = getVertices();
-	for (const auto& vertex : vertices)
+	for (const auto& vertex : getVertices())
 	{
-		mSolver->addVertex(vertex.index, vertex.correctedPose);
-		if(vertex.fixed)
-		{
-			mSolver->setFixed(vertex.index);
-		}
+		mSolver->addVertex(vertex);
 	}
 
 	// add all edges after vertices are defined
-	for (const auto& vertex : vertices)
+	for (const auto& edge : getEdges())
 	{
-		for (const auto& edge : getOutEdges(vertex.index))
+		if (edge.constraint->getType() != TENTATIVE)
 		{
-			if (edge.constraint->getType() != TENTATIVE)
-			{
-				mSolver->addEdge(edge.source, edge.target, edge.constraint);
-			}
+			mSolver->addEdge(edge.source, edge.target, edge.constraint);
 		}
 	}
 }
@@ -165,11 +157,7 @@ IdType Graph::addVertex(Measurement::Ptr m, const Transform &corrected)
 	// Add it to the SLAM-Backend for incremental optimization
 	if(mSolver)
 	{
-		mSolver->addVertex(id, corrected);
-		if(vo.fixed)
-		{
-			mSolver->setFixed(id);
-		}
+		mSolver->addVertex(vo);
 	}
 	return id;
 }

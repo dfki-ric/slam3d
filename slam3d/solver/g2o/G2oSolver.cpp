@@ -69,30 +69,35 @@ G2oSolver::~G2oSolver()
 	clear();
 }
 
-void G2oSolver::addVertex(IdType id, const Transform& pose)
+void G2oSolver::addVertex(const VertexObject& v)
 {
 	boost::unique_lock<boost::mutex> guard(mMutex);
 	
 	// Check that given id has not been added before
-	if(mInt->optimizer.vertex(id) != NULL)
+	if(mInt->optimizer.vertex(v.index) != NULL)
 	{
-		throw DuplicateVertex(id);
+		throw DuplicateVertex(v.index);
 	}
 	
 	// Set current pose and id
 	g2o::VertexSE3* poseVertex = new g2o::VertexSE3();
-	poseVertex->setEstimate(pose.cast<double>());  //Eigen::Isometry3d
-	poseVertex->setId(id);
+	poseVertex->setEstimate(v.correctedPose.cast<double>());  //Eigen::Isometry3d
+	poseVertex->setId(v.index);
 	
 	// Add the vertex to the optimizer
 	mInt->optimizer.addVertex(poseVertex);
 	mInt->newVertices.insert(poseVertex);
+	
+	// Add a pose prior for fixed vertices
+	if(v.fixed)
+	{
+		PoseConstraint::Ptr prior(new PoseConstraint("G2O", v.correctedPose, Covariance<6>::Identity()));
+		addEdgePose(v.index, prior);
+	}
 }
 
 void G2oSolver::addEdgeSE3(IdType source, IdType target, SE3Constraint::Ptr se3)
 {
-	boost::unique_lock<boost::mutex> guard(mMutex);
-
 	// Create a new edge
 	g2o::EdgeSE3* constraint = new g2o::EdgeSE3();
 	
@@ -116,7 +121,6 @@ void G2oSolver::addEdgeSE3(IdType source, IdType target, SE3Constraint::Ptr se3)
 
 void G2oSolver::addEdgeGravity(IdType vertex, GravityConstraint::Ptr grav)
 {
-	boost::unique_lock<boost::mutex> guard(mMutex);
 	g2o::EdgeDirectionPrior* prior = new g2o::EdgeDirectionPrior(grav->getDirection(), grav->getReference());
 	prior->vertices()[0] = mInt->optimizer.vertex(vertex);
 	prior->setInformation(grav->getCovariance().inverse().cast<double>());
@@ -127,7 +131,6 @@ void G2oSolver::addEdgeGravity(IdType vertex, GravityConstraint::Ptr grav)
 
 void G2oSolver::addEdgePosition(IdType vertex, PositionConstraint::Ptr pos)
 {
-	boost::unique_lock<boost::mutex> guard(mMutex);
 	g2o::EdgePositionPrior* prior = new g2o::EdgePositionPrior(pos->getPosition(), pos->getSensorPose());
 	prior->vertices()[0] = mInt->optimizer.vertex(vertex);
 	prior->setInformation(pos->getCovariance().inverse().cast<double>());
@@ -138,7 +141,6 @@ void G2oSolver::addEdgePosition(IdType vertex, PositionConstraint::Ptr pos)
 
 void G2oSolver::addEdgeOrientation(IdType vertex, OrientationConstraint::Ptr orient)
 {
-	boost::unique_lock<boost::mutex> guard(mMutex);
 	g2o::EdgeOrientationPrior* prior = new g2o::EdgeOrientationPrior(orient->getOrientation(), orient->getSensorPose());
 	prior->vertices()[0] = mInt->optimizer.vertex(vertex);
 	prior->setInformation(orient->getCovariance().inverse().cast<double>());
@@ -149,7 +151,6 @@ void G2oSolver::addEdgeOrientation(IdType vertex, OrientationConstraint::Ptr ori
 
 void G2oSolver::addEdgePose(IdType vertex, PoseConstraint::Ptr pose)
 {
-	boost::unique_lock<boost::mutex> guard(mMutex);
 	g2o::EdgePosePrior* prior = new g2o::EdgePosePrior(pose->getRelativePose());
 	prior->vertices()[0] = mInt->optimizer.vertex(vertex);
 	prior->setMeasurement(pose->getRelativePose().cast<double>());
@@ -157,21 +158,6 @@ void G2oSolver::addEdgePose(IdType vertex, PoseConstraint::Ptr pose)
 
 	mInt->optimizer.addEdge(prior);
 	mInt->newEdges.insert(prior);
-}
-
-void G2oSolver::setFixed(IdType id)
-{
-	boost::unique_lock<boost::mutex> guard(mMutex);
-	
-	// Fix the vertex in the graph to hold the map in place
-	g2o::OptimizableGraph::Vertex* v = mInt->optimizer.vertex(id);
-	if(!v)
-	{
-		mLogger->message(ERROR, (boost::format("Could not fix vertex with ID %1%!") % id).str());
-		throw UnknownVertex(id);
-	}
-	mLogger->message(INFO, (boost::format("Fixed position of vertex with ID %1%.") % id).str());
-	v->setFixed(true);
 }
 
 bool G2oSolver::compute(unsigned iterations)

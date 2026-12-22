@@ -28,6 +28,8 @@
 #include <slam3d/core/Types.hpp>
 #include <slam3d/core/Logger.hpp>
 
+#include <boost/thread/mutex.hpp>
+
 #include <vector>
 
 namespace slam3d
@@ -123,10 +125,9 @@ namespace slam3d
 	
 		/**
 		 * @brief Adds a vertex to the internal graph representation.
-		 * @param id unique identifier of the vertex
-		 * @param pose initial pose of the new vertex
+		 * @param v vertex
 		 */
-		virtual void addVertex(IdType id, const Transform& pose) = 0;
+		virtual void addVertex(const VertexObject& v) = 0;
 		
 		/**
 		 * @brief Add an edge to the internal graph representation.
@@ -136,6 +137,7 @@ namespace slam3d
 		 */
 		void addEdge(IdType source, IdType target, Constraint::Ptr c)
 		{
+			boost::unique_lock<boost::mutex> guard(mMutex);
 			switch(c->getType())
 			{
 			case SE3:
@@ -160,6 +162,7 @@ namespace slam3d
 			}
 		}
 		
+	protected:
 		/**
 		 * @brief Adds a SE3 edge between two vertices in the graph.
 		 * @details The source and target vertices have to be added before the edge.
@@ -198,13 +201,7 @@ namespace slam3d
 		 */
 		virtual void addEdgePose(IdType vertex, PoseConstraint::Ptr pose) = 0;
 		
-		/**
-		 * @brief Fix the vertex with the given id, so it is not moved during optimization.
-		 * @details At least one vertex must be fixed in order to hold the map in place.
-		 * @param id
-		 */
-		virtual void setFixed(IdType id) = 0;
-		
+	public:
 		/**
 		 * @brief Start optimization of the defined graph.
 		 */
@@ -238,5 +235,6 @@ namespace slam3d
 		
 	protected:
 		Logger* mLogger;
+		boost::mutex mMutex;
 	};
 }

@@ -231,7 +231,13 @@ Measurement::Ptr ScanSensor::buildPatch(IdType source)
 	for(const VertexObject& v : in_range)
 	{
 		if(mLinkSensors.count(v.sensorName) > 0)
+		{
 			v_objects.push_back(v);
+			if(v.index == source)
+				v_objects.rbegin()->fixed = true;
+			else
+				v_objects.rbegin()->fixed = false;
+		}
 	}
 	mLogger->message(DEBUG, (boost::format("Building pointcloud patch from %1% of %2% nodes in range.")
 		% v_objects.size() % in_range.size()).str());
@@ -240,9 +246,9 @@ Measurement::Ptr ScanSensor::buildPatch(IdType source)
 	{
 		std::lock_guard<std::mutex> guard(mPatchSolverMutex);
 		mPatchSolver->clear();
-		for(VertexObjectList::iterator v = v_objects.begin(); v < v_objects.end(); v++)
+		for(const auto& v : v_objects)
 		{
-			mPatchSolver->addVertex(v->index, v->correctedPose);
+			mPatchSolver->addVertex(v);
 		}
 		
 		EdgeObjectList e_objects = mMapper->getGraph()->getConnectingEdges(v_objects);
@@ -259,7 +265,6 @@ Measurement::Ptr ScanSensor::buildPatch(IdType source)
 			}
 		}
 		
-		mPatchSolver->setFixed(source);
 		mPatchSolver->compute();
 		IdPoseVector res = mPatchSolver->getCorrections();
 		for(IdPoseVector::iterator it = res.begin(); it < res.end(); it++)
