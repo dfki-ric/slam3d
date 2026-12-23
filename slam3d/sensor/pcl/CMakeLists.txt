@@ -74,3 +74,15 @@ target_compile_definitions(pcl_sensor_test
 )
 
 add_test(pcl_sensor pcl_sensor_test)
+
+add_executable(registration_logging_test RegistrationLoggingTest.cpp)
+
+target_link_libraries(registration_logging_test
+	Boost::unit_test_framework
+	sensor-pcl
+	graph-boost
+)
+
+target_compile_definitions(registration_logging_test PRIVATE BOOST_TEST_DYN_LINK)
+
+add_test(registration_logging registration_logging_test)

@@ -54,8 +54,12 @@ namespace slam3d
 	Transform align(PointCloudMeasurement::Ptr source,
 					PointCloudMeasurement::Ptr target,
 					const Transform& guess,
-					const RegistrationParameters& config)
+					const RegistrationParameters& config,
+					RegistrationAttempt* attempt)
 	{
+		if(attempt)
+			attempt->started = true;
+
 		// Downsample the scans
 		PointCloud::Ptr filtered_source = source->getPointCloud();
 		PointCloud::Ptr filtered_target = target->getPointCloud();
@@ -75,20 +79,20 @@ namespace slam3d
 		{
 		case GICP:
 			result = doICP< pcl::GeneralizedIterativeClosestPoint<PointType, PointType> >
-				(filtered_source, filtered_target, guess, config);
+				(filtered_source, filtered_target, guess, config, attempt);
 			break;
 		case NDT:
 			result = doNDT< pcl::NormalDistributionsTransform<PointType, PointType> >
-				(filtered_source, filtered_target, guess, config);
+				(filtered_source, filtered_target, guess, config, attempt);
 			break;
 	#ifdef USE_PCLOMP
 		case GICP_OMP:
 			result = doICP< pclomp::GeneralizedIterativeClosestPoint<PointType, PointType> >
-				(filtered_source, filtered_target, guess, config);
+				(filtered_source, filtered_target, guess, config, attempt);
 			break;
 		case NDT_OMP:
 			result = doNDT< pclomp::NormalDistributionsTransform<PointType, PointType> >
-				(filtered_source, filtered_target, guess, config);
+				(filtered_source, filtered_target, guess, config, attempt);
 			break;
 	#else
 		case GICP_OMP:
@@ -103,7 +107,8 @@ namespace slam3d
 		const Eigen::AngleAxisd rot(delta.linear());
 		if(delta.translation().norm() > config.max_translation || rot.angle() > config.max_rotation)
 		{
-			throw NoMatch("ICP result is to far away from guess");
+			throw NoMatch((boost::format("ICP result is to far away from guess (translation=%1%, rotation=%2%)")
+				% delta.translation().norm() % rot.angle()).str());
 		}
 		return result;
 	}
