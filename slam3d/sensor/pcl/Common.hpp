@@ -13,6 +13,7 @@
 #include <slam3d/core/Graph.hpp>
 #include <slam3d/sensor/pcl/PointCloudMeasurement.hpp>
 #include <slam3d/sensor/pcl/RegistrationParameters.hpp>
+#include <slam3d/core/ScanSensor.hpp>
 
 namespace slam3d
 {
@@ -46,7 +47,8 @@ namespace slam3d
 	Transform doICP(PointCloud::Ptr source,
 			  PointCloud::Ptr target,
 			  const Transform& guess,
-			  const RegistrationParameters& config)
+			  const RegistrationParameters& config,
+			  RegistrationAttempt* attempt = nullptr)
 	{
 		ICP_TYPE icp;
 		icp.setMaxCorrespondenceDistance(config.max_correspondence_distance);
@@ -64,6 +66,12 @@ namespace slam3d
 
 		// Check if ICP was successful (kind of...)
 		double score = icp.getFitnessScore(config.max_correspondence_distance);
+		if(attempt)
+		{
+			attempt->finished = true;
+			attempt->score = score;
+			attempt->pose = Transform(Eigen::Isometry3f(icp.getFinalTransformation()));
+		}
 		if(!icp.hasConverged() || score > config.max_fitness_score)
 		{
 			throw NoMatch((boost::format("ICP failed with Fitness-Score %1% > %2%") % score % config.max_fitness_score).str());
@@ -78,7 +86,8 @@ namespace slam3d
 	Transform doNDT(PointCloud::Ptr source,
 					PointCloud::Ptr target,
 					const Transform& guess,
-					const RegistrationParameters& config)
+					const RegistrationParameters& config,
+					RegistrationAttempt* attempt = nullptr)
 	{
 		NDT_TYPE ndt;
 		ndt.setOulierRatio(config.outlier_ratio);
@@ -99,6 +108,12 @@ namespace slam3d
 
 		// Check if NDT was successful (kind of...)
 		double score = ndt.getFitnessScore(config.max_correspondence_distance);
+		if(attempt)
+		{
+			attempt->finished = true;
+			attempt->score = score;
+			attempt->pose = Transform(Eigen::Isometry3f(ndt.getFinalTransformation()));
+		}
 		if(!ndt.hasConverged() || score > config.max_fitness_score)
 		{
 			throw NoMatch((boost::format("NDT failed with Fitness-Score %1% > %2%") % score % config.max_fitness_score).str());
@@ -109,11 +124,17 @@ namespace slam3d
 		return Transform(tf_matrix);
 	}
 
+	/**
+	 * @brief Register two scans.
+	 * @param attempt if given, receives score and pose of the match, also if it is rejected
+	 * @throw NoMatch
+	 */
 	Transform align(
 		PointCloudMeasurement::Ptr source,
 		PointCloudMeasurement::Ptr target,
 		const Transform& guess,
-		const RegistrationParameters& config);
+		const RegistrationParameters& config,
+		RegistrationAttempt* attempt = nullptr);
 
 	Transform relativeSensorPose(IdType source, IdType target, Graph* graph);
 }

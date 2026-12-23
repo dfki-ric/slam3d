@@ -106,13 +106,21 @@ Constraint::Ptr PointCloudSensor::createConstraint(const Measurement::Ptr& sourc
 	}
 	
 	// For large loops, refine guess by a coarse ICP
+	const Transform first_guess = guess;
 	if(loop)
 	{
-		guess = align(sourceCloud, targetCloud, guess, mCoarseConfiguration);
+		guess = align(sourceCloud, targetCloud, guess, mCoarseConfiguration, &mMatchReport.coarse);
 	}
 	
 	// Calculate precise alignement with fine ICP
-	Transform icp_result = align(sourceCloud, targetCloud, guess, mFineConfiguration);
+	Transform icp_result = align(sourceCloud, targetCloud, guess, mFineConfiguration, &mMatchReport.fine);
+	if(loop)
+	{
+		const Transform correction = first_guess.inverse() * icp_result;
+		mLogger->message(INFO, (boost::format("Loop closure matched: coarse_score=%1% fine_score=%2% translation=%3% rotation=%4%")
+			% mMatchReport.coarse.score % mMatchReport.fine.score % correction.translation().norm()
+			% Eigen::AngleAxisd(correction.linear()).angle()).str());
+	}
 	
 	// Transform back to robot frame
 	Transform transform = source->getSensorPose() * icp_result * target->getInverseSensorPose();

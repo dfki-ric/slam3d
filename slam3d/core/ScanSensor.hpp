@@ -28,10 +28,24 @@
 #include <slam3d/core/Sensor.hpp>
 #include <slam3d/core/Solver.hpp>
 
+#include <limits>
 #include <mutex>
 
 namespace slam3d
 {
+	/**
+	 * @struct RegistrationAttempt
+	 * @brief Outcome of one registration for the log, also if it is rejected afterwards.
+	 */
+	struct RegistrationAttempt
+	{
+		bool started = false;
+		bool finished = false;
+		double score = std::numeric_limits<double>::quiet_NaN();
+		// Pose of the target scan in the source scan, both in the sensor frame
+		Transform pose = Transform::Identity();
+	};
+
 	class ScanSensor : public Sensor
 	{
 	public:
@@ -169,5 +183,22 @@ namespace slam3d
 
 		Transform mLastOdometry;
 		Transform mLastTransform;
+
+		/**
+		 * @brief Calls createConstraint() and writes one line about the match, accepted or not.
+		 * @details Guess and result are the pose of the target in the source, in the robot frame.
+		 */
+		Constraint::Ptr createLoggedConstraint(IdType source_id, IdType target_id,
+		                                       const Measurement::Ptr& source, const Measurement::Ptr& target,
+		                                       const Transform& guess, bool loop);
+
+	protected:
+		// Only for the log: filled by createConstraint(), one per thread because loops can be linked in their own
+		struct MatchReport
+		{
+			RegistrationAttempt coarse;
+			RegistrationAttempt fine;
+		};
+		static thread_local MatchReport mMatchReport;
 	};
 }
